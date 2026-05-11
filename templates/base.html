@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}ScholarLink{% endblock %}</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+    <link rel="stylesheet" href="{% static 'css/all.min.css' %}">
+</head>
+<body>
+    <div class="app-wrapper">
+        <aside class="sidebar">
+            <div class="logo">
+                <i class="fas fa-graduation-cap"></i> ScholarLink
+            </div>
+            <nav class="menu">
+                <a href="{% url 'workspace' %}" class="menu-item {% if request.resolver_match.url_name == 'workspace' %}active{% endif %}">
+                    <i class="fas fa-flask"></i> 科研工作台
+                </a>
+                <a href="{% url 'project_list' %}" class="menu-item {% if 'project' in request.resolver_match.url_name or 'experiment' in request.resolver_match.url_name %}active{% endif %}">
+                    <i class="fas fa-users"></i> 数据看板
+                </a>
+                <a href="{% url 'library' %}" class="menu-item {% if request.resolver_match.url_name == 'library' %}active{% endif %}">
+                    <i class="fas fa-folder"></i> 文献管理
+                </a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-bar">
+                <div class="page-title">{% block page_name %}{% endblock %}</div>
+                <div class="user-info">
+                    <a href="{% url 'profile' %}" style="text-decoration: none; color: inherit;">
+                        <span><i class="fas fa-user-circle"></i>
+                            {% if user.profile.nickname %}{{ user.profile.nickname }}{% else %}{{ user.username }}{% endif %}
+                        </span>
+                    </a>
+                    <a href="{% url 'logout' %}" class="logout">退出</a>
+                </div>
+            </header>
+
+            <section class="content-body">
+                {% block content %}{% endblock %}
+            </section>
+        </main>
+    </div>
+        {% if messages %}
+        <div id="message-container" style="position: fixed; top: 20px; right: 20px; z-index: 9999; min-width: 300px;">
+            {% for message in messages %}
+                <div class="alert-item" style="padding: 15px 20px; margin-bottom: 10px; border-radius: 6px; color: white; box-shadow: 0 4px 15px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 12px; transition: 0.5s;
+                    {% if message.tags == 'success' %}background: #28a745;
+                    {% elif message.tags == 'error' %}background: #dc3545;
+                    {% elif message.tags == 'warning' %}background: #ffc107; color: #856404;
+                    {% else %}background: #003366;{% endif %}">
+
+                    <i class="fas {% if message.tags == 'success' %}fa-check-circle{% elif message.tags == 'error' %}fa-exclamation-circle{% else %}fa-info-circle{% endif %}"></i>
+                    <span style="font-weight: 500;">{{ message }}</span>
+                </div>
+            {% endfor %}
+        </div>
+
+        <script>
+            setTimeout(function() {
+                const container = document.getElementById('message-container');
+                if (container) {
+                    container.style.opacity = '0';
+                    setTimeout(() => container.remove(), 500);
+                }
+            }, 3000);
+        </script>
+    {% endif %}
+
+    <!-- MaxKB Agent 嵌入脚本 (全站浮窗，排除科研工作台) -->
+    {% if request.resolver_match.url_name != 'workspace' %}
+    <script 
+     async 
+     defer 
+     src="http://localhost:8080/chat/api/embed?protocol=http&host=localhost:8080&token=c53fcc5d10b0568b"> 
+    </script>
+    {% endif %}
+</body>
+</html>
+

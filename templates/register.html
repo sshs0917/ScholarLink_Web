@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>注册 - ScholarLink</title>
+    <style>
+        body { background: #f4f7f9; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; font-family: sans-serif; }
+        .auth-card { background: white; padding: 40px; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); width: 350px; }
+        h2 { color: #003366; text-align: center; margin-bottom: 30px; }
+        input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; }
+        .btn-auth { display: block; width: 100%; padding: 12px; background: #003366; color: white; text-align: center; text-decoration: none; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; }
+        .msg { color: red; font-size: 12px; margin-bottom: 10px; text-align: center; }
+        .switch { text-align: center; margin-top: 15px; font-size: 13px; color: #666; }
+    </style>
+</head>
+<body>
+    <div class="auth-card">
+        <h2>创建账号</h2>
+        <form method="post">
+            {% csrf_token %}
+            {% if error %}<div class="msg">{{ error }}</div>{% endif %}
+            <input type="text" name="username" placeholder="用户名" required>
+            <input type="email" name="email" placeholder="邮箱" required>
+            <input type="password" name="password" placeholder="密码" required>
+            <input type="password" name="confirm_password" placeholder="确认密码" required>
+            <button type="submit" class="btn-auth">立即注册</button>
+        </form>
+        <div class="switch">已有账号？<a href="{% url 'login' %}" style="color: #003366;">去登录</a></div>
+    </div>
+</body>
+</html>

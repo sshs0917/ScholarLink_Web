@@ -1,0 +1,472 @@
+{% extends 'base.html' %}
+{% block title %}实验数据协作 - ScholarLink{% endblock %}
+{% block page_name %}{{ experiment.name }} 数据看板{% endblock %}
+
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<div style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
+    <a href="{% url 'project_detail' experiment.project.id %}" style="color: #555; text-decoration: none; font-size: 0.95rem; background: white; padding: 8px 15px; border-radius: 4px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); font-weight: bold; transition: 0.3s;">
+        <i class="fas fa-arrow-left"></i> 返回课题组 ({{ experiment.project.name }})
+    </a>
+
+    {% if request.user == experiment.created_by and experiment.parameter_keys or experiment.metric_keys %}
+    <button onclick="openSchemaModal()" style="background: #fff; color: #003366; border: 1px solid #003366; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.05); transition: 0.3s;" onmouseover="this.style.background='#f4f7f9'" onmouseout="this.style.background='#fff'">
+        <i class="fas fa-cog"></i> 管理数据列
+    </button>
+    {% endif %}
+</div>
+
+{% if not experiment.parameter_keys and not experiment.metric_keys %}
+    {% if request.user == experiment.created_by %}
+    <div style="background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); max-width: 800px; margin: 0 auto;">
+        <h2 style="color: #003366; text-align: center;"><i class="fas fa-cogs"></i> 初始化实验数据模板</h2>
+        <p style="color: #666; text-align: center; margin-bottom: 30px;">请为该实验定义初始的参数和指标列，后续您可随时点击右上角进行增删改。</p>
+        <div id="inline-form-container"></div>
+    </div>
+    {% else %}
+    <div style="text-align: center; padding: 50px; color: #999;">
+        <i class="fas fa-hourglass-start" style="font-size: 3rem; margin-bottom: 15px;"></i>
+        <p>组长尚未配置该实验的数据模板，请稍候再来录入数据。</p>
+    </div>
+    {% endif %}
+
+{% else %}
+<div style="display: flex; gap: 20px;">
+
+    <div style="flex: 1; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); height: fit-content;">
+        <h3 style="color: #003366; margin-bottom: 20px;"><i class="fas fa-cloud-upload-alt"></i> 录入实验结果</h3>
+        <form method="post" action="{% url 'upload_data' experiment.id %}">
+            {% csrf_token %}
+
+            {% if experiment.parameter_keys %}
+            <div style="margin-bottom: 20px; background: #f8f9fa; padding: 15px; border-radius: 6px;">
+                <h4 style="margin-top: 0; color: #333;">参数设置</h4>
+                {% for key in experiment.parameter_keys %}
+                <div style="margin-bottom: 10px;">
+                    <label style="display: block; font-size: 0.85rem; color: #666; margin-bottom: 5px;">{{ key }}</label>
+                    <input type="text" name="param_{{ key }}" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box;">
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if experiment.metric_keys %}
+            <div style="margin-bottom: 20px; background: #fff5f5; padding: 15px; border-radius: 6px;">
+                <h4 style="margin-top: 0; color: #d9534f;">评价指标</h4>
+                {% for key in experiment.metric_keys %}
+                <div style="margin-bottom: 10px;">
+                    <label style="display: block; font-size: 0.85rem; color: #d9534f; margin-bottom: 5px;">{{ key }}</label>
+                    <input type="text" name="metric_{{ key }}" required style="width: 100%; padding: 8px; border: 1px solid #fbcaca; border-radius: 4px; box-sizing: border-box;">
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <button type="submit" style="width: 100%; background: #003366; color: white; padding: 12px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">提交至大盘</button>
+        </form>
+    </div>
+
+    <div style="flex: 3; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); overflow-x: auto;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h3 style="margin: 0; color: #003366;"><i class="fas fa-table"></i> 协作数据大盘</h3>
+            <button onclick="openAiChartModal()"
+                style="background-color: #003366; color: white; border: none; padding: 10px 20px; border-radius: 4px; font-size: 0.95rem; font-weight: bold; cursor: pointer; transition: all 0.3s; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);"
+                onmouseover="this.style.backgroundColor='#0056b3'; this.style.transform='translateY(-1px)';"
+                onmouseout="this.style.backgroundColor='#003366'; this.style.transform='translateY(0)';"
+            >
+                <i class="fas fa-magic"></i> AI 智能分析数据
+            </button>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; min-width: 600px;">
+            <thead>
+                <tr style="background: #f8f9fa;">
+                    <th style="padding: 12px; border-bottom: 2px solid #ddd; text-align: left;">上传者</th>
+                    {% for key in experiment.parameter_keys %}
+                    <th style="padding: 12px; border-bottom: 2px solid #ddd; text-align: left; color: #555;">{{ key }}</th>
+                    {% endfor %}
+                    {% for key in experiment.metric_keys %}
+                    <th style="padding: 12px; border-bottom: 2px solid #ddd; text-align: left; color: #d9534f;">{{ key }}</th>
+                    {% endfor %}
+                    <th style="padding: 12px; border-bottom: 2px solid #ddd; text-align: left;">上传时间</th>
+                    <th style="padding: 12px; border-bottom: 2px solid #ddd; text-align: center;">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for record in records %}
+                <tr style="border-bottom: 1px solid #eee;">
+                    <td style="padding: 12px;"><i class="fas fa-user-circle"></i> {{ record.uploaded_by.username }}</td>
+
+                    {% for key in experiment.parameter_keys %}
+                    <td style="padding: 12px; font-family: monospace;">
+                        {% for k, v in record.parameters.items %}{% if k == key %}{{ v }}{% endif %}{% endfor %}
+                    </td>
+                    {% endfor %}
+
+                    {% for key in experiment.metric_keys %}
+                    <td style="padding: 12px; font-family: monospace; font-weight: bold; color: #d9534f;">
+                        {% for k, v in record.metrics.items %}{% if k == key %}{{ v }}{% endif %}{% endfor %}
+                    </td>
+                    {% endfor %}
+
+                    <td style="padding: 12px; font-size: 0.85rem; color: #999;">{{ record.created_at|date:"Y-m-d H:i" }}</td>
+                    <td style="padding: 12px; text-align: center;">
+                        {% if request.user == record.uploaded_by or request.user == experiment.project.creator %}
+                        <form method="post" action="{% url 'delete_data' record.id %}" onsubmit="return confirm('警告：确定要删除这条实验记录吗？操作不可恢复！');">
+                            {% csrf_token %}
+                            <button type="submit" style="background: none; border: none; color: #dc3545; cursor: pointer; font-size: 1rem; transition: 0.2s;" onmouseover="this.style.color='#a71d2a'" onmouseout="this.style.color='#dc3545'" title="删除此数据">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </form>
+                        {% else %}
+                        <span style="color: #ccc; font-size: 0.8rem;">无权限</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                </tr>
+                {% empty %}
+                <tr><td colspan="100%" style="text-align: center; padding: 30px; color: #999;">暂无数据，请在左侧录入。</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+
+<div id="schemaModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 1000; justify-content: center; align-items: center;">
+    <div style="background: white; padding: 30px; border-radius: 8px; width: 800px; max-height: 85vh; overflow-y: auto; position: relative;">
+
+        <button id="closeModalBtn" onclick="closeSchemaModal()" style="position: absolute; right: 20px; top: 20px; background: none; border: none; font-size: 1.5rem; color: #999; cursor: pointer;">&times;</button>
+
+        <h3 style="margin-top: 0; color: #003366; border-bottom: 1px solid #eee; padding-bottom: 15px; margin-bottom: 20px;"><i class="fas fa-edit"></i> 编辑实验数据列</h3>
+
+        <form id="schemaForm" method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="update_schema">
+
+            <div style="display: flex; gap: 30px;">
+                <div style="flex: 1;">
+                    <h4 style="color: #333; margin-bottom: 10px;">实验参数 (Parameters)</h4>
+                    <div id="setup-param-container">
+                        {% for key in experiment.parameter_keys %}
+                        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                            <input type="text" name="param_keys" value="{{ key }}" required style="flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                            <button type="button" onclick="this.parentElement.remove()" style="background: #dc3545; color: white; border: none; padding: 0 15px; border-radius: 4px; cursor: pointer;"><i class="fas fa-trash"></i></button>
+                        </div>
+                        {% empty %}
+                        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                            <input type="text" name="param_keys" placeholder="如: Batch Size" style="flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                            <button type="button" onclick="this.parentElement.remove()" style="background: #dc3545; color: white; border: none; padding: 0 15px; border-radius: 4px; cursor: pointer;"><i class="fas fa-trash"></i></button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <button type="button" onclick="addSetupRowWithDelete('setup-param-container', 'param_keys')" style="background: #e7f3ff; color: #0056b3; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; width: 100%; margin-top: 5px;"><i class="fas fa-plus"></i> 添加参数列</button>
+                </div>
+
+                <div style="flex: 1;">
+                    <h4 style="color: #333; margin-bottom: 10px;">评价指标 (Metrics)</h4>
+                    <div id="setup-metric-container">
+                        {% for key in experiment.metric_keys %}
+                        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                            <input type="text" name="metric_keys" value="{{ key }}" required style="flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                            <button type="button" onclick="this.parentElement.remove()" style="background: #dc3545; color: white; border: none; padding: 0 15px; border-radius: 4px; cursor: pointer;"><i class="fas fa-trash"></i></button>
+                        </div>
+                        {% empty %}
+                        <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                            <input type="text" name="metric_keys" placeholder="如: Accuracy" style="flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                            <button type="button" onclick="this.parentElement.remove()" style="background: #dc3545; color: white; border: none; padding: 0 15px; border-radius: 4px; cursor: pointer;"><i class="fas fa-trash"></i></button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <button type="button" onclick="addSetupRowWithDelete('setup-metric-container', 'metric_keys')" style="background: #e7f3ff; color: #0056b3; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; width: 100%; margin-top: 5px;"><i class="fas fa-plus"></i> 添加指标列</button>
+                </div>
+            </div>
+
+            <div style="margin-top: 30px; text-align: center;">
+                <p style="font-size: 0.8rem; color: #999; margin-bottom: 15px;"><i class="fas fa-info-circle"></i> 提示：删除列名不会丢失历史数据，只是在大盘中隐去；修改原列名相当于新建一列，老数据在该新列中会显示为空。</p>
+                <button type="submit" style="background: #28a745; color: white; border: none; padding: 12px 40px; border-radius: 6px; font-weight: bold; font-size: 1.1rem; cursor: pointer;">保存所有修改</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // 根据页面状态，决定表单是内嵌显示还是作为弹窗
+    window.onload = function() {
+        const isInitialized = {% if experiment.parameter_keys or experiment.metric_keys %}true{% else %}false{% endif %};
+        if (!isInitialized) {
+            // 状态A：将表单移动到占位符中直接显示，并隐藏关闭按钮
+            const formObj = document.getElementById('schemaForm');
+            if (formObj && document.getElementById('inline-form-container')) {
+                document.getElementById('inline-form-container').appendChild(formObj);
+                document.getElementById('closeModalBtn').style.display = 'none';
+            }
+        }
+    }
+
+    function openSchemaModal() {
+        document.getElementById('schemaModal').style.display = 'flex';
+    }
+
+    function closeSchemaModal() {
+        document.getElementById('schemaModal').style.display = 'none';
+    }
+
+    function addSetupRowWithDelete(containerId, inputName) {
+        const container = document.getElementById(containerId);
+        const div = document.createElement('div');
+        div.style.cssText = 'display: flex; gap: 10px; margin-bottom: 10px;';
+        div.innerHTML = `
+            <input type="text" name="${inputName}" placeholder="新增列名" required style="flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+            <button type="button" onclick="this.parentElement.remove()" style="background: #dc3545; color: white; border: none; padding: 0 15px; border-radius: 4px; cursor: pointer;"><i class="fas fa-trash"></i></button>
+        `;
+        container.appendChild(div);
+    }
+</script>
+
+<div id="aiChartModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; justify-content: center; align-items: center; backdrop-filter: blur(2px);">
+
+    <div style="background: white; padding: 40px; border-radius: 8px; width: 850px; max-width: 95vw; position: relative; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1); border-top: 5px solid #003366;">
+
+        <button onclick="closeAiChartModal()" style="position: absolute; right: 20px; top: 15px; background: none; border: none; font-size: 1.5rem; color: #999; cursor: pointer; transition: color 0.3s;" onmouseover="this.style.color='#003366'" onmouseout="this.style.color='#999'">&times;</button>
+
+        <div style="text-align: center; margin-bottom: 30px;">
+            <h3 style="color: #003366; margin: 0; font-size: 1.6rem; letter-spacing: 1px;">
+                <i class="fas fa-microscope" style="margin-right: 10px;"></i>AI 实验数据智能分析
+            </h3>
+            <p style="color: #666; font-size: 0.9rem; margin-top: 8px;">基于大模型的科研趋势识别与可视化渲染</p>
+        </div>
+
+        <div id="aiLoading" style="text-align: center; padding: 60px 0;">
+            <i class="fas fa-circle-notch fa-spin" style="font-size: 3.5rem; color: #003366; margin-bottom: 20px;"></i>
+            <p id="loadingText" style="color: #555; font-weight: 500;">AI 正在接入云端算力进行数据建模...</p>
+        </div>
+
+        <div id="aiFormArea" style="display: none; text-align: center; padding: 20px 0 40px;">
+            <div style="background: #f8f9fa; padding: 25px; border-radius: 6px; border: 1px solid #eee; display: inline-block; min-width: 350px;">
+                <label style="display: block; margin-bottom: 15px; color: #333; font-weight: bold;">
+                    请根据分析目的选择最佳视图：
+                </label>
+                <select id="chartTypeSelect" style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 1rem; margin-bottom: 20px; outline: none; background: white; cursor: pointer;">
+                    </select>
+                <br>
+                <button onclick="submitAiForm()" style="width: 100%; padding: 12px; background-color: #003366; color: white; border: none; border-radius: 4px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: background 0.3s;" onmouseover="this.style.backgroundColor='#0056b3'" onmouseout="this.style.backgroundColor='#003366'">
+                    生成可视化图表
+                </button>
+            </div>
+        </div>
+
+        <div id="echartContainer" style="width: 100%; height: 450px; display: none; background: #fff;"></div>
+
+    </div>
+</div>
+<script>
+    // 1. 补全获取 Cookie 的核心函数（非常重要，没有它发不出 POST 请求）
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    // 2. 打开弹窗并请求数据
+    function openAiChartModal() {
+        document.getElementById('aiChartModal').style.display = 'flex';
+        document.getElementById('aiLoading').style.display = 'block';
+        document.getElementById('aiFormArea').style.display = 'none';
+        document.getElementById('echartContainer').style.display = 'none';
+        document.getElementById('loadingText').innerText = '正在生成学术图表...';
+
+        // 发送请求到后端的 Matplotlib 视图
+        fetch("{% url 'ai_analyze_data' experiment.id %}", {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            return response.json();
+        })
+        .then(data => {
+            document.getElementById('aiLoading').style.display = 'none';
+
+            if (data.status === 'success') {
+                const container = document.getElementById('echartContainer');
+                container.style.display = 'block';
+
+                // 渲染后端传来的 Base64 图片
+                container.innerHTML = `
+                    <div style="text-align: center;">
+                        <img src="${data.plot_url}" style="max-width: 100%; max-height: 380px; border-radius: 4px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
+                        <div style="margin-top: 15px; padding: 12px; background: #f4f7f9; border-left: 4px solid #003366; text-align: left; color: #555; font-size: 0.95rem;">
+                            <strong>分析摘要：</strong> ${data.analysis_text}
+                        </div>
+                    </div>
+                `;
+            } else {
+                showError(data.error || "生成图表失败");
+            }
+        })
+        .catch(err => {
+            console.error("Fetch Error:", err);
+            showError("前端请求失败，请按 F12 查看浏览器控制台报错。");
+        });
+    }
+
+    // 3. 错误显示函数
+    function showError(msg) {
+        document.getElementById('aiLoading').style.display = 'none';
+        const container = document.getElementById('echartContainer');
+        container.style.display = 'block';
+        container.innerHTML = `<div style="color: #dc3545; text-align: center; padding: 50px;">
+            <i class="fas fa-exclamation-triangle" style="font-size: 2rem; margin-bottom: 10px;"></i>
+            <br>${msg}
+        </div>`;
+    }
+
+    // 4. 关闭弹窗函数
+    function closeAiChartModal() {
+        document.getElementById('aiChartModal').style.display = 'none';
+    }
+</script>
+
+
+{#<script>#}
+{#    let myChart = null;#}
+{#    let currentChatId = null;#}
+{#    let currentFormJson = null; // 全局保存 MaxKB 返回的完整表单结构#}
+{#    let rawMaxkbResponse = null;#}
+{##}
+{#    function getCookie(name) {#}
+{#        let cookieValue = null;#}
+{#        if (document.cookie && document.cookie !== '') {#}
+{#            const cookies = document.cookie.split(';');#}
+{#            for (let i = 0; i < cookies.length; i++) {#}
+{#                const cookie = cookies[i].trim();#}
+{#                if (cookie.substring(0, name.length + 1) === (name + '=')) {#}
+{#                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));#}
+{#                    break;#}
+{#                }#}
+{#            }#}
+{#        }#}
+{#        return cookieValue;#}
+{#    }#}
+{##}
+{#    function openAiChartModal() {#}
+{#        document.getElementById('aiChartModal').style.display = 'flex';#}
+{#        document.getElementById('aiLoading').style.display = 'block';#}
+{#        document.getElementById('aiFormArea').style.display = 'none';#}
+{#        document.getElementById('echartContainer').style.display = 'none';#}
+{#        document.getElementById('loadingText').innerText = 'AI 正在读取并分析数据...';#}
+{##}
+{#        fetch("{% url 'ai_analyze_data' experiment.id %}", {#}
+{#            method: 'POST',#}
+{#            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },#}
+{#            body: JSON.stringify({ step: 'init' })#}
+{#        })#}
+{#        .then(response => response.json())#}
+{#        .then(data => {#}
+{#            if(data.raw_response) {#}
+{#                rawMaxkbResponse = data.raw_response;#}
+{#            }#}
+{#            handleAiResponse(data);#}
+{#        })#}
+{#        .catch(err => showError("网络请求失败，请检查服务。"));#}
+{#    }#}
+{##}
+{#function submitAiForm() {#}
+{#        if (!currentFormJson || !rawMaxkbResponse) return;#}
+{##}
+{#        const selectDom = document.getElementById('chartTypeSelect');#}
+{#        const selectedValue = selectDom.value; // "A"#}
+{#        const selectedText = selectDom.options[selectDom.selectedIndex].text; // "折线图"#}
+{##}
+{#        document.getElementById('aiFormArea').style.display = 'none';#}
+{#        document.getElementById('aiLoading').style.display = 'block';#}
+{#        document.getElementById('loadingText').innerText = `正在为您绘制 ${selectedText}，请稍候...`;#}
+{##}
+{#        fetch("{% url 'ai_analyze_data' experiment.id %}", {#}
+{#            method: 'POST',#}
+{#            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },#}
+{#            body: JSON.stringify({#}
+{#                step: 'submit_form',#}
+{#                chat_id: currentChatId,#}
+{#                // 把完整的原始 JSON、用户选的值，一股脑全发给 Django#}
+{#                raw_response: rawMaxkbResponse,#}
+{#                selected_value: selectedValue,#}
+{#                selected_text: selectedText#}
+{#            })#}
+{#        })#}
+{#        .then(response => response.json())#}
+{#        .then(data => handleAiResponse(data))#}
+{#        .catch(err => showError("网络请求失败，请检查服务。"));#}
+{#    }#}
+{##}
+{#    function handleAiResponse(data) {#}
+{#        document.getElementById('aiLoading').style.display = 'none';#}
+{##}
+{#        if (data.error) {#}
+{#            showError(data.error);#}
+{#            return;#}
+{#        }#}
+{##}
+{#        if (data.status === 'need_form') {#}
+{#            currentChatId = data.chat_id;#}
+{#            currentFormJson = data.form_json; // 保存原始结构用于后续提交#}
+{#            if (data.raw_response) {#}
+{#            rawMaxkbResponse = data.raw_response;#}
+{#            console.log("已成功拦截并保存 MaxKB 上下文快照");#}
+{#            }#}
+{#            document.getElementById('aiFormMessage').innerText = data.message;#}
+{##}
+{#            const selectDom = document.getElementById('chartTypeSelect');#}
+{#            selectDom.innerHTML = '';#}
+{##}
+{#            // 动态解析表单字段#}
+{#            const fieldInfo = currentFormJson.form_field_list[0];#}
+{#            const options = fieldInfo.option_list || [];#}
+{#            const valueKey = fieldInfo.value_field || 'value';#}
+{#            const textKey = fieldInfo.text_field || 'label';#}
+{##}
+{#            options.forEach(opt => {#}
+{#                let optionTag = document.createElement("option");#}
+{#                optionTag.value = opt[valueKey]; // 提交给 MaxKB 的真实值 (如 "A")#}
+{#                optionTag.text = opt[textKey];   // 显示给用户看的标签 (如 "折线图")#}
+{#                selectDom.appendChild(optionTag);#}
+{#            });#}
+{##}
+{#            document.getElementById('aiFormArea').style.display = 'block';#}
+{#        }#}
+{#        else if (data.status === 'success') {#}
+{#            const container = document.getElementById('echartContainer');#}
+{#            container.style.display = 'block';#}
+{##}
+{#            if (myChart) { myChart.dispose(); }#}
+{#            myChart = echarts.init(container);#}
+{#            myChart.setOption(data.option, true);#}
+{#        }#}
+{#    }#}
+{##}
+{#    function showError(msg) {#}
+{#        const container = document.getElementById('echartContainer');#}
+{#        container.style.display = 'block';#}
+{#        container.innerHTML = `<div style="color: #dc3545; text-align: center; padding: 50px;"><i class="fas fa-exclamation-triangle"></i> ${msg}</div>`;#}
+{#    }#}
+{##}
+{#    function closeAiChartModal() {#}
+{#        document.getElementById('aiChartModal').style.display = 'none';#}
+{#    }#}
+{#</script>#}
+{% endblock %}

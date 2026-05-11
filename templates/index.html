@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>ScholarLink —— 一站式科研协作平台</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20260305-1">
+</head>
+<body>
+    <header class="hero">
+        <div class="container">
+            <h1>ScholarLink —— 一站式科研协作平台</h1>
+            <p class="subtitle">集成九大科研能力，从文献检索到论文生成，一站式赋能</p>
+            <div class="btn-group">
+                <a href="{% url 'login' %}" class="btn btn-primary">开始使用 (跳转到工作台)</a>
+                <a href="#features" class="btn btn-secondary">了解更多</a>
+            </div>
+        </div>
+    </header>
+
+    <section id="features" class="features">
+        <div class="container">
+            <div class="feature-grid">
+                <div class="feature-card"><h3>文献检索</h3><p>根据研究方向与关键词，快速定位相关高质量文献</p></div>
+                <div class="feature-card"><h3>关键词提取</h3><p>从论文、报告等文本中提炼核心关键词，辅助主题梳理</p></div>
+                <div class="feature-card"><h3>摘要生成</h3><p>基于文档内容，生成简洁凝练、重点突出的研究摘要</p></div>
+                <div class="feature-card"><h3>构建文献知识库</h3><p>整合规范文献资源，提供便捷检索与复用</p></div>
+                <div class="feature-card"><h3>生成标准格式</h3><p>自动将文献信息转换成规范格式，适配各类学术投稿要求</p></div>
+                <div class="feature-card"><h3>论文生成</h3><p>结合研究主题与核心要点，搭建论文框架并生成初稿</p></div>
+                <div class="feature-card"><h3>实验数据存储</h3><p>为实验数据提供稳定可靠的存储方案，保障安全不丢失</p></div>
+                <div class="feature-card"><h3>实验数据查询</h3><p>支持快速检索已存储的实验数据，便于随时调取分析</p></div>
+                <div class="feature-card"><h3>数据可视化</h3><p>生成直观清晰的图表（如折线图、柱状图等），助力成果展示</p></div>
+            </div>
+        </div>
+    </section>
+</body>
+</html>

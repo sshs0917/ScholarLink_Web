@@ -1,0 +1,7 @@
+django
+pymysql
+Pillow
+cryptography
+requests
+django-simpleui
+matplotlib

@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}{{ project.name }} - ScholarLink{% endblock %}
+{% block page_name %}协作空间：{{ project.name }}{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 20px; display: flex; align-items: center;">
+    <a href="{% url 'project_list' %}" style="color: #555; text-decoration: none; font-size: 0.95rem; background: white; padding: 8px 15px; border-radius: 4px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); font-weight: bold; transition: 0.3s;" onmouseover="this.style.color='#003366'" onmouseout="this.style.color='#555'">
+        <i class="fas fa-arrow-left"></i> 返回我的课题组大厅
+    </a>
+</div>
+
+    {% if request.user == project.creator %}
+    <div style="margin-bottom: 20px;">
+        <h4 style="color: #d9534f;"><i class="fas fa-user-clock"></i> 待审批申请</h4>
+        <ul style="list-style: none; padding: 0;">
+            {% for req in project.join_requests.all %}
+                {% if req.status == 'pending' %}
+                <li style="background: #fff5f5; padding: 10px; border-radius: 4px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #fbcaca;">
+                    <span style="font-size: 0.9rem;"><b>{{ req.user.username }}</b> 申请加入</span>
+                    <div style="display: flex; gap: 5px;">
+                        <form method="post" action="{% url 'handle_join_request' req.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="approve">
+                            <button type="submit" style="background: #28a745; color: white; border: none; padding: 2px 8px; border-radius: 3px; cursor: pointer; font-size: 0.8rem;">同意</button>
+                        </form>
+                        <form method="post" action="{% url 'handle_join_request' req.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="reject">
+                            <button type="submit" style="background: #666; color: white; border: none; padding: 2px 8px; border-radius: 3px; cursor: pointer; font-size: 0.8rem;">拒绝</button>
+                        </form>
+                    </div>
+                </li>
+                {% endif %}
+            {% empty %}
+                <p style="font-size: 0.85rem; color: #999;">暂无待处理申请</p>
+            {% endfor %}
+        </ul>
+    </div>
+    <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
+    {% endif %}
+
+<div style="display: flex; gap: 20px;">
+
+    <div style="flex: 2; display: flex; flex-direction: column; gap: 20px;">
+        <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h3 style="margin: 0; color: #003366;">实验项目列表</h3>
+                    <p style="color: #666; font-size: 0.9rem; margin-top: 5px;">本组 ID: {{ project.id }} | 成员数: {{ project.members.count }}</p>
+                </div>
+                <form method="post" style="display: flex; gap: 10px;">
+                    {% csrf_token %}
+                    <input type="text" name="name" placeholder="新实验名称" required style="padding: 10px; border: 1px solid #ddd; border-radius: 4px; width: 200px;">
+                    <button type="submit" style="background: #003366; color: white; border: none; padding: 0 20px; border-radius: 4px; font-weight: bold; cursor: pointer;">+ 新建实验</button>
+                </form>
+            </div>
+        </div>
+
+        <div style="background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); overflow: hidden;">
+            <table style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="background: #f8f9fa; text-align: left;">
+                        <th style="padding: 15px; border-bottom: 1px solid #eee;">实验名称</th>
+                        <th style="padding: 15px; border-bottom: 1px solid #eee;">创建人</th>
+                        <th style="padding: 15px; border-bottom: 1px solid #eee; text-align: right;">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for exp in experiments %}
+                    <tr style="border-bottom: 1px solid #eee;">
+                        <td style="padding: 15px; font-weight: bold; color: #333;">{{ exp.name }}</td>
+                        <td style="padding: 15px; color: #666;"><i class="fas fa-user"></i> {{ exp.created_by.username }}</td>
+                        <td style="padding: 15px; text-align: right;">
+                            <a href="{% url 'experiment_detail' exp.id %}" style="background: #e6f4ea; color: #1e7e34; text-decoration: none; padding: 8px 15px; border-radius: 4px; font-size: 0.9rem; font-weight: bold;">进入大盘</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="3" style="text-align: center; padding: 30px; color: #999;">当前暂无实验，请新建。</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 20px;">
+        <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+            <h3 style="margin-top: 0; color: #003366;"><i class="fas fa-users-cog"></i> 课题组成员</h3>
+            <ul style="list-style: none; padding: 0; margin: 0;">
+                {% for member in project.members.all %}
+                <li style="display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee;">
+                    <span>
+                        <i class="fas fa-user-circle" style="color: #999;"></i> {{ member.username }}
+                        {% if member == project.creator %}
+                            <span style="background: #ffc107; color: #856404; font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; margin-left: 5px;">组长</span>
+                        {% endif %}
+                    </span>
+
+                    {% if request.user == project.creator and member != project.creator %}
+                    <form method="post" action="{% url 'manage_project' project.id %}" onsubmit="return confirm('确定要把该成员移出课题组吗？');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="remove_member">
+                        <input type="hidden" name="user_id" value="{{ member.id }}">
+                        <button type="submit" style="background: none; border: none; color: #dc3545; cursor: pointer; font-size: 0.85rem;">移除</button>
+                    </form>
+                    {% endif %}
+                </li>
+                {% endfor %}
+            </ul>
+
+            <div style="margin-top: 20px; padding-top: 15px; border-top: 2px dashed #eee;">
+                {% if request.user == project.creator %}
+                    <form method="post" action="{% url 'manage_project' project.id %}" onsubmit="return confirm('警告：解散课题组将删除所有相关实验和数据，且不可恢复！确定继续吗？');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="delete_project">
+                        <button type="submit" style="width: 100%; background: #dc3545; color: white; border: none; padding: 10px; border-radius: 4px; font-weight: bold; cursor: pointer;">解散课题组</button>
+                    </form>
+                {% else %}
+                    <form method="post" action="{% url 'manage_project' project.id %}" onsubmit="return confirm('确定要退出该课题组吗？退出后将无法查看数据。');">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="quit_project">
+                        <button type="submit" style="width: 100%; background: #fd7e14; color: white; border: none; padding: 10px; border-radius: 4px; font-weight: bold; cursor: pointer;">退出课题组</button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}数据看板 - scholarlink{% endblock %}
+{% block page_name %}数据看板{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <div class="chart-container">
+        <div class="chart-card">
+            <div class="card-header">实验数据趋势 (折线图)</div>
+            <canvas id="lineChart"></canvas>
+        </div>
+        <div class="chart-card">
+            <div class="card-header">数据样本分布 (饼图)</div>
+            <canvas id="pieChart"></canvas>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <div class="card-header">实验原始数据</div>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>序号</th>
+                    <th>实验批次</th>
+                    <th>采集时间</th>
+                    <th>样本量</th>
+                    <th>准确率 (%)</th>
+                    <th>状态</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td>01</td><td>BATCH_2026_A</td><td>2026-03-01</td><td>1200</td><td>94.5</td><td><span class="status success">已完成</span></td></tr>
+                <tr><td>02</td><td>BATCH_2026_B</td><td>2026-03-02</td><td>850</td><td>89.2</td><td><span class="status success">已完成</span></td></tr>
+                <tr><td>03</td><td>BATCH_2026_C</td><td>2026-03-03</td><td>1500</td><td>91.8</td><td><span class="status warning">校验中</span></td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script src="{% static 'js/chart.min.js' %}"></script>
+<script>
+    // 折线图配置
+    const lineCtx = document.getElementById('lineChart').getContext('2d');
+    new Chart(lineCtx, {
+        type: 'line',
+        data: {
+            labels: ['M1', 'M2', 'M3', 'M4', 'M5', 'M6'],
+            datasets: [{
+                label: '实验准确率',
+                data: [85, 88, 86, 92, 94, 91],
+                borderColor: '#003366',
+                tension: 0.3,
+                fill: true,
+                backgroundColor: 'rgba(0, 51, 102, 0.1)'
+            }]
+        }
+    });
+
+    // 饼图配置
+    const pieCtx = document.getElementById('pieChart').getContext('2d');
+    new Chart(pieCtx, {
+        type: 'pie',
+        data: {
+            labels: ['成功', '失败', '异常'],
+            datasets: [{
+                data: [75, 15, 10],
+                backgroundColor: ['#28a745', '#d9534f', '#ffc107']
+            }]
+        }
+    });
+</script>
+
+<style>
+    .dashboard-grid { display: flex; flex-direction: column; gap: 20px; }
+    .chart-container { display: flex; gap: 20px; }
+    .chart-card { flex: 1; background: white; padding: 20px; border-radius: 8px; border: 1px solid #e1e4e8; }
+    .card-header { font-weight: bold; color: #003366; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+    
+    .table-container { background: white; padding: 20px; border-radius: 8px; border: 1px solid #e1e4e8; }
+    .data-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    .data-table th, .data-table td { text-align: left; padding: 12px; border-bottom: 1px solid #eee; }
+    .data-table th { background: #f8f9fa; color: #666; font-size: 0.9rem; }
+    
+    .status { padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; }
+    .status.success { background: #e6f4ea; color: #1e7e34; }
+    .status.warning { background: #fff3cd; color: #856404; }
+</style>
+{% endblock %}

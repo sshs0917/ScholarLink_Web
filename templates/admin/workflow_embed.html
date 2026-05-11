@@ -1,0 +1,16 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<div style="width: 100%; height: calc(100vh - 120px); overflow: hidden;">
+    <iframe 
+        src="{{ external_url }}" 
+        style="width: 100%; height: 100%; border: none;"
+        allowfullscreen>
+    </iframe>
+</div>
+
+<style>
+    /* 移除 SimpleUI 默认的内容内边距，让 iframe 铺满 */
+    #content { padding: 0 !important; }
+</style>
+{% endblock %}

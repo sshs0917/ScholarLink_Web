@@ -1,0 +1,107 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}我的课题组 - ScholarLink{% endblock %}
+{% block page_name %}我的课题组{% endblock %}
+
+{% block content %}
+<div style="display: flex; gap: 20px; align-items: flex-start;">
+
+    <div style="flex: 2; display: flex; flex-direction: column; gap: 30px;">
+
+        {% if pending_requests %}
+        <div class="pending-section">
+            <h4 style="color: #856404; margin-bottom: 15px; display: flex; align-items: center; gap: 8px;">
+                <i class="fas fa-hourglass-half"></i> 正在审批中的申请
+            </h4>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px;">
+                {% for req in pending_requests %}
+                <div style="background: #fff3cd; border: 1px solid #ffeeba; padding: 15px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.03);">
+                    <div>
+                        <strong style="color: #856404; display: block; font-size: 1rem;">{{ req.project.name }}</strong>
+                        <span style="font-size: 0.8rem; color: #a67c00;">申请于: {{ req.created_at|date:"m-d H:i" }}</span>
+                    </div>
+                    <span style="background: rgba(133, 100, 4, 0.1); color: #856404; padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; border: 1px solid rgba(133, 100, 4, 0.2);">等待审核</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="active-projects">
+            <h4 style="color: #003366; margin-bottom: 15px; display: flex; align-items: center; gap: 8px;">
+                <i class="fas fa-check-circle"></i> 我加入的课题组
+            </h4>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px;">
+                {% for project in projects %}
+                <div style="background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-top: 4px solid #003366; transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-3px)'" onmouseout="this.style.transform='translateY(0)'">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                        <h3 style="margin-top: 0; color: #003366; font-size: 1.2rem;">{{ project.name }}</h3>
+                        {% if project.creator == user %}
+                        <span style="background: #e7f3ff; color: #007bff; font-size: 0.7rem; padding: 2px 8px; border-radius: 4px; font-weight: bold;">我的项目</span>
+                        {% endif %}
+                    </div>
+
+                    <p style="color: #666; font-size: 0.9rem; height: 40px; overflow: hidden; margin: 10px 0;">
+                        {{ project.description|default:"该课题组暂无详细描述信息。" }}
+                    </p>
+
+                    <div style="font-size: 0.85rem; color: #999; margin-bottom: 20px; padding-top: 10px; border-top: 1px solid #f8f9fa;">
+                        <span style="margin-right: 15px;"><i class="fas fa-users"></i> {{ project.members.count }} 成员</span>
+                        <span><i class="fas fa-fingerprint"></i> ID: {{ project.id }}</span>
+                    </div>
+
+                    <a href="{% url 'project_detail' project.id %}" style="display: block; text-align: center; background: #003366; color: white; text-decoration: none; padding: 12px; border-radius: 6px; font-weight: bold; transition: background 0.3s;" onmouseover="this.style.background='#0056b3'" onmouseout="this.style.background='#003366'">
+                        进入协作空间
+                    </a>
+                </div>
+                {% empty %}
+                    {% if not pending_requests %}
+                    <div style="grid-column: 1 / -1; text-align: center; padding: 60px; background: white; border-radius: 8px; color: #999; border: 2px dashed #eee;">
+                        <i class="fas fa-folder-open" style="font-size: 3rem; margin-bottom: 15px; color: #eee;"></i>
+                        <p>您还没有加入任何课题组</p>
+                        <p style="font-size: 0.85rem;">请通过右侧面板创建您的第一个项目，或输入 ID 申请加入</p>
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 20px; position: sticky; top: 20px;">
+
+        <div style="background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05);">
+            <h4 style="margin-top: 0; color: #333; margin-bottom: 15px;"><i class="fas fa-user-plus" style="color: #28a745;"></i> 加入已有课题组</h4>
+            <form method="post" style="display: flex; flex-direction: column; gap: 12px;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="join">
+                <input type="number" name="project_id" placeholder="输入课题组数字 ID" required style="padding: 12px; border: 1px solid #ddd; border-radius: 6px; outline: none; transition: border-color 0.3s;" onfocus="this.style.borderColor='#003366'">
+                <button type="submit" style="background: #28a745; color: white; border: none; padding: 12px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: background 0.3s;" onmouseover="this.style.background='#218838'" onmouseout="this.style.background='#28a745'">
+                    提交加入申请
+                </button>
+            </form>
+            <p style="font-size: 0.75rem; color: #999; margin-top: 10px;">* 申请提交后需等待课题组组长审批通过</p>
+        </div>
+
+        <div style="background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05);">
+            <h4 style="margin-top: 0; color: #333; margin-bottom: 15px;"><i class="fas fa-plus-square" style="color: #003366;"></i> 创建新课题组</h4>
+            <form method="post" style="display: flex; flex-direction: column; gap: 12px;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create">
+                <div>
+                    <label style="font-size: 0.85rem; color: #666; margin-bottom: 5px; display: block;">项目全称</label>
+                    <input type="text" name="name" placeholder="如：人工智能实验室 2026" required style="width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #ddd; border-radius: 6px; outline: none; transition: border-color 0.3s;" onfocus="this.style.borderColor='#003366'">
+                </div>
+                <div>
+                    <label style="font-size: 0.85rem; color: #666; margin-bottom: 5px; display: block;">研究描述</label>
+                    <textarea name="description" placeholder="简述该课题组的研究方向..." rows="3" style="width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid #ddd; border-radius: 6px; outline: none; resize: none; transition: border-color 0.3s;" onfocus="this.style.borderColor='#003366'"></textarea>
+                </div>
+                <button type="submit" style="background: #003366; color: white; border: none; padding: 12px; border-radius: 6px; font-weight: bold; cursor: pointer; transition: background 0.3s;" onmouseover="this.style.background='#0056b3'" onmouseout="this.style.background='#003366'">
+                    立即创建课题组
+                </button>
+            </form>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

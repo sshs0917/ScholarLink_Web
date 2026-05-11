@@ -1,0 +1,21 @@
+body { margin: 0; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; background: #fdfdfd; }
+.container { max-width: 1100px; margin: 0 auto; padding: 0 20px; margin-top: 4rem; }
+
+/* Hero Area */
+.hero { background: linear-gradient(135deg, #003366 0%, #0056b3 100%); color: white; padding: 20vh 0; text-align: center; }
+.hero h1 { font-size: 3.2rem; margin-bottom: 20px; letter-spacing: 1px; }
+.hero .subtitle { font-size: 1.3rem; margin-bottom: 45px; opacity: 0.85; }
+
+/* Buttons */
+.btn { padding: 14px 35px; border-radius: 4px; text-decoration: none; font-weight: 500; transition: 0.3s; display: inline-block; }
+.btn-primary { background: #fff; color: #003366; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+.btn-secondary { border: 1px solid rgba(255,255,255,0.6); color: #fff; margin-left: 15px; }
+.btn:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,0.15); }
+
+/* Feature Matrix */
+.features { padding: 80px 0; }
+.feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 25px; }
+.feature-card { background: #fff; padding: 30px; border: 1px solid #eee; border-top: 4px solid #0056b3; transition: 0.3s; }
+.feature-card:hover { box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+.feature-card h3 { color: #003366; margin-top: 0; }
+.feature-card p { color: #666; font-size: 0.95rem; line-height: 1.6; }

@@ -1,0 +1,256 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}文献管理 - scholarlink{% endblock %}
+{% block page_name %}文献管理{% endblock %}
+{% block content %}
+<div class="content-body">
+    <style>
+        .btn { padding: 8px 12px; border-radius: 4px; font-size: 0.9rem; line-height: 1; display: inline-flex; align-items: center; box-sizing: border-box; }
+        .btn-outline-primary { background: #fff; border: 1px solid #0056b3; color: #0056b3; text-decoration: none; }
+        .btn-danger { background: #d9534f; color: #fff; border: 1px solid #d9534f; }
+    </style>
+    <div style="display:flex; gap:20px;">
+        <div style="width:280px; background:#fff; border:1px solid #e1e4e8; border-radius:8px; padding:15px;">
+            <div style="font-weight:bold; color:#003366; margin-bottom:10px;">分类文件夹</div>
+            <form method="post" style="display:flex; gap:8px; margin-bottom:12px;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_folder">
+                <input type="text" name="name" placeholder="新建文件夹" style="flex:1; padding:6px 8px; border:1px solid #ddd; border-radius:4px;">
+                <button type="submit" style="padding:6px 12px; border:none; background:#003366; color:#fff; border-radius:4px;">添加</button>
+            </form>
+            <div>
+                <a href="{% url 'library' %}" class="menu-item {% if not current_folder_id %}active{% endif %}" style="display:block; padding:8px 10px; text-decoration:none; color:#333;">全部</a>
+                {% for f in folders %}
+                    <div style="display:flex; align-items:center; justify-content:space-between;">
+                        <a href="{% url 'library' %}?folder={{ f.id }}" class="menu-item {% if current_folder_id|default:'' == f.id|stringformat:'s' %}active{% endif %}" style="display:block; padding:8px 10px; text-decoration:none; color:#333; flex:1;">{{ f.name }}</a>
+                        <form method="post" style="margin:0;">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete_folder">
+                            <input type="hidden" name="folder_id" value="{{ f.id }}">
+                            <button type="submit" title="删除文件夹" onclick="return confirm('确认删除该文件夹及其子文件夹？');" style="border:none; background:transparent; color:#d9534f; cursor:pointer; padding:4px 6px;">✕</button>
+                        </form>
+                    </div>
+                {% empty %}
+                    <div style="color:#999;">暂无文件夹</div>
+                {% endfor %}
+            </div>
+            <hr style="margin:12px 0; border:none; border-top:1px solid #eee;">
+            <div style="font-weight:bold; color:#003366; margin-bottom:6px;">标签</div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <a href="{% url 'library' %}" style="text-decoration:none; padding:4px 8px; border:1px solid #ddd; border-radius:16px; color:#333;">全部</a>
+                {% for t in tags %}
+                    <span style="display:inline-flex; align-items:center; gap:6px;">
+                        <a href="{% url 'library' %}?tag={{ t.name }}" style="text-decoration:none; padding:4px 8px; border:1px solid #ddd; border-radius:16px; color:#333;">#{{ t.name }}</a>
+                        <form method="post" style="display:inline;">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete_tag">
+                            <input type="hidden" name="tag_id" value="{{ t.id }}">
+                            <button type="submit" title="删除标签" onclick="return confirm('确认删除该标签？');" style="border:none; background:transparent; color:#d9534f; cursor:pointer;">✕</button>
+                        </form>
+                    </span>
+                {% empty %}
+                    <div style="color:#999;">暂无标签</div>
+                {% endfor %}
+            </div>
+            <hr style="margin:12px 0; border:none; border-top:1px solid #eee;">
+            <div style="font-weight:bold; color:#003366; margin-bottom:6px;">阅读状态</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a href="{% url 'library' %}" style="text-decoration:none; padding:4px 10px; border:1px solid #ddd; border-radius:16px; color:#333;">全部</a>
+                <a href="{% url 'library' %}?status=unread" style="text-decoration:none; padding:4px 10px; border:1px solid #ddd; border-radius:16px; color:#333;">未读</a>
+                <a href="{% url 'library' %}?status=read" style="text-decoration:none; padding:4px 10px; border:1px solid #ddd; border-radius:16px; color:#333;">已读</a>
+                <a href="{% url 'library' %}?status=focus" style="text-decoration:none; padding:4px 10px; border:1px solid #ddd; border-radius:16px; color:#333;">重点</a>
+            </div>
+        </div>
+        <div style="flex:1; background:#fff; border:1px solid #e1e4e8; border-radius:8px; padding:15px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div style="font-weight:bold; color:#003366;">文献列表</div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <form id="exportBibForm" method="post" action="{% url 'library_bib' %}" style="margin:0;">
+                        {% csrf_token %}
+                        <input type="hidden" name="doc_ids" id="exportBibIds">
+                        <button type="button" onclick="exportBibSelected()" class="btn btn-outline-primary">导出选中 BibTeX</button>
+                    </form>
+                    <div style="color:#666;">共 {{ documents|length }} 项</div>
+                </div>
+            </div>
+            <div style="margin-top:12px; border:1px dashed #cbd5e0; padding:12px; border-radius:6px; background:#fafafa;">
+                <form method="post" enctype="multipart/form-data" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_document">
+                    <input type="text" name="title" placeholder="文献标题" style="flex:1; min-width:220px; padding:6px 8px; border:1px solid #ddd; border-radius:4px;">
+                    <input type="text" name="authors" placeholder="作者（逗号或分号）" style="min-width:200px; padding:6px 8px; border:1px solid #ddd; border-radius:4px;">
+                    <input type="text" name="year" placeholder="年份" style="width:90px; padding:6px 8px; border:1px solid #ddd; border-radius:4px;">
+                    <input type="text" name="journal" placeholder="期刊" style="min-width:180px; padding:6px 8px; border:1px solid #ddd; border-radius:4px;">
+                    <input type="text" name="volume" placeholder="卷" style="width:70px; padding:6px 8px; border:1px solid #ddd; border-radius:4px;">
+                    <input type="text" name="number" placeholder="期" style="width:70px; padding:6px 8px; border:1px solid #ddd; border-radius:4px;">
+                    <input type="text" name="pages" placeholder="页码" style="width:90px; padding:6px 8px; border:1px solid #ddd; border-radius:4px;">
+                    <input type="text" name="doi" id="doi-input" placeholder="DOI" style="min-width:160px; padding:6px 8px; border:1px solid #ddd; border-radius:4px;">
+                    <input type="hidden" name="pdf_url" id="pdf-url-input">
+                    <button type="button" id="fetch-doi-btn" style="padding:6px 12px; border:none; background:#0056b3; color:#fff; border-radius:4px;">抓取DOI信息</button>
+                    <select name="folder" style="padding:6px 8px; border:1px solid #ddd; border-radius:4px;">
+                        <option value="">选择文件夹（可选）</option>
+                        {% for f in folders %}
+                            <option value="{{ f.id }}">{{ f.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <input type="text" name="tags" placeholder="标签（逗号分隔）" style="min-width:220px; padding:6px 8px; border:1px solid #ddd; border-radius:4px;">
+                    <div style="display:flex; align-items:center; gap:5px; background:#e8f4fd; padding:6px 10px; border-radius:4px; border:1px solid #b3d7ff;">
+                        <span style="font-size:0.85rem; color:#0056b3;"><i class="fas fa-file-pdf"></i> 本地PDF文档：</span>
+                        <input type="file" name="file" style="font-size:0.85rem;">
+                    </div>
+                    <button type="submit" style="padding:6px 12px; border:none; background:#28a745; color:#fff; border-radius:4px; font-weight:bold;"><i class="fas fa-plus" style="margin-right:4px;"></i> 上传文献</button>
+                </form>
+                <form method="post" style="margin-top:10px; display:flex; gap:8px;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_tag">
+                    <input type="text" name="name" placeholder="新建标签（如：综述）" style="flex:1; padding:6px 8px; border:1px solid #ddd; border-radius:4px;">
+                    <button type="submit" style="padding:6px 12px; border:none; background:#003366; color:#fff; border-radius:4px;">添加标签</button>
+                </form>
+            </div>
+            <div style="margin-top:12px; display:flex; justify-content:space-between; align-items:center;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" id="selectAll" />
+                    <label for="selectAll">全选</label>
+                </div>
+                <form id="bulkDeleteForm" method="post" style="display:flex; align-items:center; gap:8px;">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="bulk_delete_documents">
+                    <input type="hidden" name="doc_ids" id="bulkDocIds">
+                    <button type="button" onclick="bulkDelete()" style="padding:6px 12px; border:none; background:#d9534f; color:#fff; border-radius:4px;">批量删除</button>
+                </form>
+            </div>
+            <div style="margin-top:12px; display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:12px;">
+                {% for d in documents %}
+                <div style="border:1px solid #eee; border-radius:6px; padding:12px;">
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <input type="checkbox" class="doc-select" value="{{ d.id }}">
+                        <div style="font-weight:600; color:#333;">{{ d.title }}</div>
+                    </div>
+                    <div style="margin-top:6px; color:#666; font-size:0.9rem;">状态：{% if d.status == 'unread' %}未读{% elif d.status == 'read' %}已读{% else %}重点{% endif %}</div>
+                    <div style="margin-top:6px;">
+                        {% for t in d.tags.all %}
+                            <span style="display:inline-block; padding:2px 8px; border:1px solid #ddd; border-radius:12px; margin-right:6px; color:#555; font-size:0.85rem;">#{{ t.name }}</span>
+                        {% empty %}
+                            <span style="color:#999;">无标签</span>
+                        {% endfor %}
+                    </div>
+                    <div style="margin-top:10px; display:flex; gap:8px;">
+                        <form method="post" style="display:inline;">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="toggle_status">
+                            <input type="hidden" name="doc_id" value="{{ d.id }}">
+                            <input type="hidden" name="next_status" value="{% if d.status == 'unread' %}read{% elif d.status == 'read' %}focus{% else %}unread{% endif %}">
+                            <button type="submit" style="padding:6px 10px; border:none; background:#0056b3; color:#fff; border-radius:4px;">切换状态</button>
+                        </form>
+                        {% if d.file or d.url %}
+                        {% if d.file %}
+                        <a href="{% url 'document_read' d.id %}" target="_blank" class="btn btn-outline-primary" style="background:#0056b3; color:#fff; border-color:#0056b3;"><i class="fas fa-book-open" style="margin-right:4px;"></i> 在线阅读</a>
+                        <a href="{{ d.file.url }}" class="btn btn-outline-primary"><i class="fas fa-download" style="margin-right:4px;"></i> 下载</a>
+                        {% elif d.url %}
+                        <a href="{{ d.url }}" target="_blank" class="btn btn-outline-primary"><i class="fas fa-external-link-alt" style="margin-right:4px;"></i> 查看原文/下载</a>
+                        {% endif %}
+                        {% else %}
+                        <form method="post" enctype="multipart/form-data" style="display:flex; align-items:center; gap:5px;">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="upload_file">
+                            <input type="hidden" name="doc_id" value="{{ d.id }}">
+                            <input type="file" name="file" style="font-size:0.8rem; width:150px;">
+                            <button type="submit" class="btn btn-outline-primary" style="padding:4px 8px; font-size:0.8rem;"><i class="fas fa-upload" style="margin-right:4px;"></i> 补传本地文档以供阅读</button>
+                        </form>
+                        {% endif %}
+                        <form method="post" style="display:inline;">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete_document">
+                            <input type="hidden" name="doc_id" value="{{ d.id }}">
+                            <button type="submit" onclick="return confirm('确认删除该文献？');" class="btn btn-danger">删除</button>
+                        </form>
+                    </div>
+                </div>
+                {% empty %}
+                <div style="color:#999;">暂无文献</div>
+                {% endfor %}
+            </div>
+           <script>
+    // 原有批量删除、全选、导出功能
+    function bulkDelete() {
+        var ids = [];
+        document.querySelectorAll('.doc-select:checked').forEach(function(cb){ ids.push(cb.value); });
+        if (ids.length === 0) { alert('请先选择要删除的文献'); return; }
+        if (!confirm('确认批量删除选中的文献？')) return;
+        document.getElementById('bulkDocIds').value = ids.join(',');
+        document.getElementById('bulkDeleteForm').submit();
+    }
+    document.getElementById('selectAll').addEventListener('change', function(e){
+        var checked = e.target.checked;
+        document.querySelectorAll('.doc-select').forEach(function(cb){ cb.checked = checked; });
+    });
+    function exportBibSelected() {
+        var ids = [];
+        document.querySelectorAll('.doc-select:checked').forEach(function(cb){ ids.push(cb.value); });
+        if (ids.length === 0) { alert('请先选择要导出的文献'); return; }
+        document.getElementById('exportBibIds').value = ids.join(',');
+        document.getElementById('exportBibForm').submit();
+    }
+
+    // ===================== DOI 抓取功能 =====================
+    document.getElementById('fetch-doi-btn').addEventListener('click', function () {
+        const doi = document.getElementById('doi-input').value.trim();
+        if (!doi) {
+            alert('请输入DOI');
+            return;
+        }
+
+        fetch("{% url 'fetch_doi' %}", {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken'),
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: 'doi=' + encodeURIComponent(doi)
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                const info = data.data;
+                document.querySelector('[name="title"]').value = info.title || '';
+                document.querySelector('[name="authors"]').value = info.authors || '';
+                document.querySelector('[name="year"]').value = info.year || '';
+                document.querySelector('[name="journal"]').value = info.journal || '';
+                document.querySelector('[name="volume"]').value = info.volume || '';
+                document.querySelector('[name="number"]').value = info.number || '';
+                document.querySelector('[name="pages"]').value = info.pages || '';
+                document.getElementById('pdf-url-input').value = info.pdf_url || '';
+                
+                // 增加视觉提示：高亮文件上传区域
+                const fileContainer = document.querySelector('input[name="file"]').parentElement;
+                if (info.pdf_url) {
+                    fileContainer.style.background = '#e6fffa';
+                    fileContainer.style.borderColor = '#b2f5ea';
+                    alert('【抓取成功】已获取元数据及 PDF 在线阅读链接！\n\n您可以直接点击“上传文献”，稍后即可在线阅读；也可以另外选择本地文件进行替换。');
+                } else {
+                    fileContainer.style.background = '#fff3cd';
+                    fileContainer.style.borderColor = '#ffeeba';
+                    alert('【元数据抓取成功】但未找到公开的 PDF 直接阅读链接。\n\n建议您在右侧“选择文件”上传本地 PDF，以获得最佳阅读体验。');
+                }
+            } else {
+                alert(data.msg);
+            }
+        })
+        .catch(err => {
+            alert('抓取失败，请检查网络或DOI格式');
+            console.error(err);
+        });
+    });
+
+    // CSRF 辅助函数
+    function getCookie(name) {
+        let value = '; ' + document.cookie;
+        let parts = value.split('; ' + name + '=');
+        if (parts.length === 2) return parts.pop().split(';').shift();
+    }
+</script>
+
+        </div>
+    </div>
+</div>
+{% endblock %}

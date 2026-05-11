@@ -1,0 +1,27 @@
+:root {
+    --primary-blue: #003366;
+    --light-blue: #e6f0ff;
+    --sidebar-width: 240px;
+    --topbar-height: 60px;
+}
+
+body { margin: 0; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; background-color: #f4f7f9; }
+
+.app-wrapper { display: flex; height: 100vh; }
+
+/* 侧边栏 */
+.sidebar { width: var(--sidebar-width); background: var(--primary-blue); color: white; display: flex; flex-direction: column; }
+.logo { padding: 20px; font-size: 1.5rem; font-weight: bold; border-bottom: 1px solid rgba(255,255,255,0.1); text-align: center; }
+.menu { flex: 1; padding: 20px 0; }
+.menu-item { display: block; padding: 15px 25px; color: rgba(255,255,255,0.7); text-decoration: none; transition: 0.3s; }
+.menu-item:hover, .menu-item.active { background: rgba(255,255,255,0.1); color: white; border-left: 4px solid #fff; }
+.menu-item i { margin-right: 10px; }
+
+/* 主内容区 */
+.main-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+.top-bar { height: var(--topbar-height); background: white; display: flex; justify-content: space-between; align-items: center; padding: 0 30px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+.page-title { font-size: 1.1rem; color: #333; font-weight: bold; }
+.user-info { color: #666; font-size: 0.9rem; }
+.logout { margin-left: 20px; color: #d9534f; text-decoration: none; }
+
+.content-body { flex: 1; padding: 30px; overflow-y: auto; }

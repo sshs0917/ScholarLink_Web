@@ -1,0 +1,373 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}科研工作台 - scholarlink{% endblock %}
+{% block page_name %}科研工作台{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{% static 'css/wangeditor.css' %}">
+<script src="{% static 'js/html2canvas.min.js' %}"></script>
+<script src="{% static 'js/jspdf.umd.min.js' %}"></script>
+
+<div class="workspace-container">
+    <div class="ai-panel">
+        <div class="panel-header"> ScholarLink Agent </div>
+
+        <iframe
+            src="http://localhost:8080/chat/c53fcc5d10b0568b?mode=mobile"
+            style="width: 100%; height: 100%; flex: 1; border: none;"
+            frameborder="0"
+            allow="microphone">
+        </iframe>
+
+    </div>
+
+    <div class="editor-panel">
+        <div class="panel-header">
+            <span>协作论文编辑器</span>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <button class="btn-export-secondary" onclick="exportToLatex()">导出 LaTeX</button>
+                <button class="btn-export" onclick="exportToPDF()">
+                    <i class="fas fa-file-pdf"></i> 导出为 PDF
+                </button>
+            </div>
+        </div>
+
+        <div id="toolbar-container" style="border-bottom: 1px solid #eee;"></div>
+        <div id="editor-container" style="flex: 1; overflow-y: auto;"></div>
+        <div id="citation-float" style="position: absolute; left: calc(100% - 370px); top: 120px; width: 340px; background: #ffffff; border: 1px solid #e1e4e8; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.08); z-index: 10;">
+            <div id="citation-handle" style="padding: 14px; font-weight: 600; color: #003366; display:flex; justify-content:space-between; align-items:center; cursor: move; border-bottom:1px solid #eee;">
+                <span>引用格式生成器</span>
+                <button id="citation-toggle" style="padding: 4px 8px; border: 1px solid #ddd; background:#f7f7f7; border-radius:4px;">收起</button>
+            </div>
+            <div id="citation-body" style="display: grid; grid-template-columns: 1fr; gap: 8px; padding: 14px;">
+                <input id="in-author" type="text" placeholder="作者（多个用逗号或分号）" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                <input id="in-year" type="text" placeholder="年份" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                <input id="in-title" type="text" placeholder="标题" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                <input id="in-journal" type="text" placeholder="期刊" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                <button onclick="generateCitations()" style="padding: 8px 12px; background: #0056b3; color: #fff; border: none; border-radius: 4px;">生成</button>
+                <div style="margin-top: 4px; font-size: 0.9rem; color: #003366; font-weight: 600;">GB/T 7714</div>
+                <textarea id="out-gbt" rows="2" readonly style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; resize: vertical;"></textarea>
+                <button onclick="copyText('out-gbt')" style="padding: 6px 10px; background: #28a745; color: #fff; border: none; border-radius: 4px;">一键复制</button>
+                <div style="margin-top: 8px; font-size: 0.9rem; color: #003366; font-weight: 600;">APA</div>
+                <textarea id="out-apa" rows="2" readonly style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; resize: vertical;"></textarea>
+                <button onclick="copyText('out-apa')" style="padding: 6px 10px; background: #28a745; color: #fff; border: none; border-radius: 4px;">一键复制</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* --- 1. 基础分屏布局  --- */
+    .workspace-container {
+        display: flex;
+        height: calc(100vh - 100px);
+        gap: 20px;
+    }
+    .ai-panel, .editor-panel {
+        flex: 1;
+        background: white;
+        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid #e1e4e8;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        overflow: hidden;
+    }
+    .panel-header {
+        padding: 15px;
+        border-bottom: 1px solid #eee;
+        font-weight: bold;
+        color: #003366;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        background: #fff;
+    }
+
+    /* --- 2. 论文编辑器新样式 --- */
+    #editor-container {
+        flex: 1;
+        padding: 20px;
+        background: #fff;
+    }
+    .w-e-toolbar {
+        background-color: #f8f9fa !important;
+        border-bottom: 1px solid #eee !important;
+    }
+    .btn-export {
+        background: #28a745;
+        color: white;
+        border: none;
+        padding: 6px 15px;
+        border-radius: 4px;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: 0.3s;
+    }
+    .btn-export:hover {
+        background: #218838;
+        transform: translateY(-1px);
+    }
+    .btn-export-secondary {
+        background: #0056b3;
+        color: white;
+        border: none;
+        padding: 6px 15px;
+        border-radius: 4px;
+        font-size: 0.85rem;
+        cursor: pointer;
+        transition: 0.3s;
+    }
+    .btn-export-secondary:hover {
+        background: #004a9f;
+        transform: translateY(-1px);
+    }
+    .editor-panel { position: relative; }
+</style>
+
+<script src="{% static 'js/wangeditor.js' %}"></script>
+<script>
+    const { createEditor, createToolbar } = window.wangEditor;
+
+    const editorConfig = {
+        placeholder: '在此开始撰写您的论文草稿...',
+        onChange(editor) {
+            const html = editor.getHtml();
+            console.log('内容更新:', html);
+        },
+        MENU_CONF: {
+            uploadImage: {
+                base64LimitSize: 10 * 1024 * 1024
+            }
+        }
+    };
+
+    const editor = createEditor({
+        selector: '#editor-container',
+        html: '<p>请在此输入论文标题...</p>',
+        config: editorConfig,
+        mode: 'simple',
+    });
+
+    const toolbar = createToolbar({
+        editor,
+        selector: '#toolbar-container',
+        mode: 'simple',
+    });
+
+    async function exportToPDF() {
+        const { jsPDF } = window.jspdf;
+        const element = document.getElementById('editor-container');
+
+        const canvas = await html2canvas(element, {
+            scale: 2,
+            useCORS: true
+        });
+
+        const imgData = canvas.toDataURL('image/png');
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const imgProps = pdf.getImageProperties(imgData);
+        const pdfWidth = pdf.internal.pageSize.getWidth();
+        const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.save('Paper_Draft.pdf');
+    }
+    function exportToLatex(){
+        const html = editor.getHtml();
+        const body = htmlToLatex(html);
+        const latex = [
+            '\\documentclass{ctexart}',
+            '\\usepackage{graphicx}',
+            '\\usepackage{longtable}',
+            '\\usepackage{array}',
+            '\\begin{document}',
+            body,
+            '\\bibliographystyle{plain}',
+            '\\bibliography{references}',
+            '\\end{document}'
+        ].join('\\n');
+        const form = new FormData();
+        form.append('latex_content', latex);
+        fetch('{% url "export_latex" %}', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': getCookie('csrftoken') },
+            body: form
+        }).then(r => r.blob()).then(blob => {
+            downloadBlob(blob, 'paper_tex.zip');
+        });
+    }
+    function downloadBlob(blob, filename){
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    }
+    function getCookie(name){
+        const value = `; ${document.cookie}`;
+        const parts = value.split(`; ${name}=`);
+        if (parts.length === 2) return parts.pop().split(';').shift();
+        return '';
+    }
+    function escapeLatex(text){
+        return text
+            .replace(/\\/g, '\\textbackslash{}')
+            .replace(/\{/g, '\\{')
+            .replace(/\}/g, '\\}')
+            .replace(/\$/g, '\\$')
+            .replace(/&/g, '\\&')
+            .replace(/%/g, '\\%')
+            .replace(/#/g, '\\#')
+            .replace(/_/g, '\\_')
+            .replace(/\^/g, '\\^{}')
+            .replace(/~/g, '\\~{}');
+    }
+    function htmlToLatex(html){
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(html, 'text/html');
+        return nodeToLatex(doc.body).trim();
+    }
+    function nodeToLatex(node){
+        if (node.nodeType === Node.TEXT_NODE) {
+            return escapeLatex(node.nodeValue || '');
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) {
+            return '';
+        }
+        const tag = node.tagName.toLowerCase();
+        const children = Array.from(node.childNodes).map(nodeToLatex).join('');
+        if (tag === 'p') return children.trim() + '\n\n';
+        if (tag === 'br') return '\\\\\n';
+        if (tag === 'strong' || tag === 'b') return `\\textbf{${children}}`;
+        if (tag === 'em' || tag === 'i') return `\\emph{${children}}`;
+        if (tag === 'h1') return `\\section{${children}}\\n`;
+        if (tag === 'h2') return `\\subsection{${children}}\\n`;
+        if (tag === 'h3') return `\\subsubsection{${children}}\\n`;
+        if (tag === 'ul') {
+            const items = Array.from(node.children).map(li => `\\item ${nodeToLatex(li).trim()}`).join('\\n');
+            return `\\begin{itemize}\\n${items}\\n\\end{itemize}\\n`;
+        }
+        if (tag === 'ol') {
+            const items = Array.from(node.children).map(li => `\\item ${nodeToLatex(li).trim()}`).join('\\n');
+            return `\\begin{enumerate}\\n${items}\\n\\end{enumerate}\\n`;
+        }
+        if (tag === 'li') return children;
+        if (tag === 'img') {
+            const src = node.getAttribute('src') || '';
+            if (!src) return '';
+            return `\\begin{figure}[h]\\n\\centering\\n\\includegraphics[width=\\linewidth]{${src}}\\n\\end{figure}\\n`;
+        }
+        if (tag === 'table') return tableToLatex(node);
+        return children;
+    }
+    function tableToLatex(table){
+        const rows = Array.from(table.querySelectorAll('tr'));
+        if (!rows.length) return '';
+        const colCount = Math.max(...rows.map(r => r.children.length));
+        const cols = Array(colCount).fill('c').join('|');
+        const lines = rows.map(r => {
+            const cells = Array.from(r.children).map(c => nodeToLatex(c).trim().replace(/\n+/g, ' '));
+            return cells.join(' & ') + ' \\\\ \\hline';
+        }).join('\n');
+        return `\\begin{table}[h]\\n\\centering\\n\\begin{tabular}{|${cols}|}\\hline\\n${lines}\\n\\end{tabular}\\n\\end{table}\\n`;
+    }
+    function generateCitations() {
+        const authorsRaw = document.getElementById('in-author').value.trim();
+        const year = document.getElementById('in-year').value.trim();
+        const title = document.getElementById('in-title').value.trim();
+        const journal = document.getElementById('in-journal').value.trim();
+        const authors = authorsRaw.split(/[;,，；]/).map(s => s.trim()).filter(Boolean).join(', ');
+        const gbt = [authors, title ? `${title}[J].` : '', journal, year ? `${year}.` : ''].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        const apa = [authors ? `${authors}.` : '', year ? `(${year}).` : '', title ? `${title}.` : '', journal ? `${journal}.` : ''].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        document.getElementById('out-gbt').value = gbt;
+        document.getElementById('out-apa').value = apa;
+    }
+    function copyText(id) {
+        const el = document.getElementById(id);
+        el.select();
+        el.setSelectionRange(0, 99999);
+        navigator.clipboard && navigator.clipboard.writeText(el.value);
+    }
+    (function(){
+        const el = document.getElementById('citation-float');
+        const handle = document.getElementById('citation-handle');
+        const toggleBtn = document.getElementById('citation-toggle');
+        const body = document.getElementById('citation-body');
+        const container = document.querySelector('.editor-panel');
+        function initPos(){
+            const saved = localStorage.getItem('citation_pos');
+            if(saved){
+                const p = JSON.parse(saved);
+                if(p.left) el.style.left = p.left;
+                if(p.top) el.style.top = p.top;
+                el.style.right = 'auto';
+            } else {
+                const cRect = container.getBoundingClientRect();
+                const rect = el.getBoundingClientRect();
+                const left = rect.left - cRect.left;
+                const top = rect.top - cRect.top;
+                el.style.left = left+'px';
+                el.style.top = top+'px';
+                el.style.right = 'auto';
+            }
+            const collapsed = localStorage.getItem('citation_collapsed') === '1';
+            if(collapsed){
+                body.style.display = 'none';
+                toggleBtn.textContent = '展开';
+            } else {
+                body.style.display = 'grid';
+                toggleBtn.textContent = '收起';
+            }
+        }
+        let dragging=false,startX=0,startY=0,origX=0,origY=0;
+        function down(e){
+            dragging=true;
+            const cRect = container.getBoundingClientRect();
+            const rect = el.getBoundingClientRect();
+            startX=e.clientX; startY=e.clientY;
+            origX=rect.left - cRect.left; origY=rect.top - cRect.top;
+            document.addEventListener('mousemove', move);
+            document.addEventListener('mouseup', up);
+            e.preventDefault();
+        }
+        function move(e){
+            if(!dragging) return;
+            const cRect = container.getBoundingClientRect();
+            let nx = origX + (e.clientX - startX);
+            let ny = origY + (e.clientY - startY);
+            const w = el.offsetWidth, h = el.offsetHeight;
+            nx = Math.max(0, Math.min(nx, cRect.width - w));
+            ny = Math.max(0, Math.min(ny, cRect.height - h));
+            el.style.left = nx+'px';
+            el.style.top = ny+'px';
+            el.style.right = 'auto';
+        }
+        function up(){
+            dragging=false;
+            document.removeEventListener('mousemove', move);
+            document.removeEventListener('mouseup', up);
+            localStorage.setItem('citation_pos', JSON.stringify({left: el.style.left, top: el.style.top}));
+        }
+        function toggle(){
+            const isHidden = body.style.display === 'none';
+            if(isHidden){
+                body.style.display = 'grid';
+                toggleBtn.textContent = '收起';
+                localStorage.setItem('citation_collapsed', '0');
+            }else{
+                body.style.display = 'none';
+                toggleBtn.textContent = '展开';
+                localStorage.setItem('citation_collapsed', '1');
+            }
+        }
+        window.addEventListener('load', initPos);
+        handle.addEventListener('mousedown', down);
+        toggleBtn.addEventListener('click', toggle);
+    })();
+</script>
+{% endblock %}
